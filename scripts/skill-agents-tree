@@ -1,0 +1,104 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+#
+# Print the tree of directories containing SKILL.md or AGENTS.md.
+# Directories without these files will not be printed.
+#
+# Usage: ruby skill-agents-tree [ROOT_DIR]
+# Example:
+#   ruby skill-agents-tree
+#   ruby skill-agents-tree /path/to/dir
+#
+# See help
+# ruby skill-agents-tree --help
+#
+
+TARGET_FILES = %w[SKILL.md AGENTS.md].freeze
+
+def find_dirs_with_docs(root)
+  dirs = {}
+  pattern = File.join(root, "**", "*")
+  Dir.glob(pattern, File::FNM_DOTMATCH).each do |path|
+    next unless File.file?(path)
+    base = File.basename(path)
+    next unless TARGET_FILES.include?(base)
+    dir = File.dirname(path)
+    dirs[dir] ||= []
+    dirs[dir] << base unless dirs[dir].include?(base)
+  end
+  dirs
+end
+
+def rel_path(root, abs_path)
+  return "." if abs_path == root
+  abs_path.sub(%r{\A#{Regexp.escape(root)}/?}, "")
+end
+
+def build_tree(root, dirs_with_docs)
+  rel_dirs = dirs_with_docs.keys
+    .map { |d| rel_path(root, d) }
+    .reject { |r| r == "" }
+    .sort
+
+  root_has = dirs_with_docs[root]&.sort || []
+  nodes = {}
+  nodes["."] = { files: root_has, children: [] } if root_has.any? || rel_dirs.any?
+
+  rel_dirs.each do |rel|
+    parts = rel.split(File::SEPARATOR)
+    full = File.expand_path(rel, root)
+    files = dirs_with_docs[full]
+    (0...parts.size).each do |i|
+      key = i == 0 ? parts[0] : parts[0..i].join(File::SEPARATOR)
+      nodes[key] ||= { files: [], children: [] }
+      nodes[key][:files] = (files || []).sort if i == parts.size - 1
+    end
+  end
+
+  nodes.each do |key, _data|
+    next if key == "."
+    parent_key = key.include?(File::SEPARATOR) ? File.dirname(key) : "."
+    next unless nodes[parent_key]
+    nodes[parent_key][:children] << key unless nodes[parent_key][:children].include?(key)
+  end
+
+  nodes.each_value { |v| v[:children].sort! }
+  nodes
+end
+
+def render_tree(nodes, key = ".", prefix = "", stem = "")
+  data = nodes[key]
+  return unless data
+
+  has_files = data[:files] && data[:files].any?
+  has_children = data[:children] && data[:children].any?
+  return unless has_files || has_children
+
+  name = key == "." ? File.basename(ROOT) : File.basename(key)
+  name += "/" if has_children
+  suffix = data[:files].any? ? " [#{data[:files].join(", ")}]" : ""
+  puts "#{prefix}#{stem}#{name}#{suffix}"
+
+  children = (data[:children] || []).sort
+  children.each_with_index do |child, i|
+    last = i == children.size - 1
+    next_stem = last ? "└── " : "├── "
+    # Root children: no indent. Other children: indent "│   " to align columns
+    rest = key == "." ? "" : "│   "
+    render_tree(nodes, child, prefix + rest, next_stem)
+  end
+end
+
+if __FILE__ == $PROGRAM_NAME
+  if ARGV.include?("-h") || ARGV.include?("--help")
+    puts "Usage: #{File.basename($PROGRAM_NAME)} [ROOT_DIR]"
+    puts "Prints tree of directories containing SKILL.md or AGENTS.md. Default ROOT_DIR = project root."
+    exit 0
+  end
+  root_dir = ARGV[0] || "."
+  ROOT = File.expand_path(root_dir, File.dirname(__FILE__) + "/..")
+  abort "Directory not found: #{ROOT}" unless Dir.exist?(ROOT)
+  dirs = find_dirs_with_docs(ROOT)
+  nodes = build_tree(ROOT, dirs)
+  render_tree(nodes)
+end
