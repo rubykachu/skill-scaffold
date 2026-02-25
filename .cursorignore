@@ -1,0 +1,6 @@
+# .cursorignore
+# Files and directories ignored by Cursor AI agent.
+# Prevents token waste on large/sensitive/generated files.
+# Rules already covered by .gitignore should NOT be duplicated here.
+#
+# Populated by skill-scaffold agent after analyzing this project.

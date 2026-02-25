@@ -24,7 +24,7 @@ Set up a complete AI agent skill ecosystem for any project. Instead of manually 
 
 - Setting up a new project with Cursor/Claude Code
 - User says "scaffold skills", "create project skills", "setup skills", "/skill-scaffold"
-- After running `agents-md-generator` and wanting workflow skills
+- After running `--agents` and wanting workflow skills
 - When onboarding a project that has no existing Cursor skills
 
 ---
@@ -42,13 +42,24 @@ First-time project setup. Agent runs these steps sequentially:
 2. Agent analyzes the project and populates `.cursorignore` → check `[x]` in plan (see "Populating .cursorignore" section)
 3. Run `bash .cursor/skills/skill-scaffold/scripts/deploy-prebuilt.sh` to copy prebuilt skills → check `[x]` in plan
 4. Show summary of what was initialized → check `[x]` in plan
-5. **Suggest next step:** "Next: run `/agents-md-generator` to create AGENTS.md convention files for your project."
+5. **Suggest next step:** "Next: run `/skill-scaffold --agents` to create AGENTS.md convention files for your project."
 
-### `/skill-scaffold --start`
+### `/skill-scaffold --agents`
 
-Generate domain and workflow skills. This runs the full `--start` workflow: Detect → Select → Generate → Validate → Summarize.
+Generate AGENTS.md convention files for the project. This delegates to the `agents-md-generator` prebuilt skill.
 
-0. **MUST:** Create the `--start` plan file in `$HOME/.cursor/plans/` (see Progress Tracking section). If the plan file already exists with unchecked tasks, resume from the first `[ ]`.
+Agent MUST:
+1. Read `.cursor/skills/agents-md-generator/SKILL.md` (deployed during `--init`)
+2. Execute the agents-md-generator workflow as defined in that skill
+3. If the skill is not found, suggest running `--init` first
+
+This is equivalent to the old `/agents-md-generator` command, now unified under the `/skill-scaffold` namespace.
+
+### `/skill-scaffold --skills`
+
+Generate domain and workflow skills. This runs the full `--skills` workflow: Detect → Select → Generate → Validate → Summarize.
+
+0. **MUST:** Create the `--skills` plan file in `$HOME/.cursor/plans/` (see Progress Tracking section). If the plan file already exists with unchecked tasks, resume from the first `[ ]`.
 
 Prerequisite: `--init` should have been run already. If prebuilt skills are missing, suggest running `--init` first.
 
@@ -65,10 +76,10 @@ No plan.md entry needed — this is an instant operation.
 ### `/skill-scaffold --update <skill_name>`
 
 Generate, re-generate, or update a single skill. Use when:
-- Adding a new skill from the catalog that wasn't generated during initial `--start`
+- Adding a new skill from the catalog that wasn't generated during initial `--skills`
 - A skill needs to reflect codebase changes (new modules, renamed files, updated conventions)
 - AGENTS.md was updated and a domain skill is now stale
-- User wants to regenerate a specific skill without re-running the full `--start` flow
+- User wants to regenerate a specific skill without re-running the full `--skills` flow
 
 **Process:**
 
@@ -93,6 +104,67 @@ No `plan.md` needed — this is an ad-hoc operation, not part of the setup workf
 /skill-scaffold --update reviewer          # update reviewer with current domain skills
 ```
 
+### `/skill-scaffold --new <description>`
+
+Create a new skill template. Use when:
+- User wants to add a custom skill to the scaffold catalog
+- User describes a new capability they want as a reusable skill
+
+**Process:**
+
+1. **Parse description** — Extract the skill's purpose from `<description>`. Determine:
+   - `skill_name` — derive a kebab-case name from the description (e.g., "database migration helper" → `db-migration`)
+   - `category` — classify as `domain`, `workflow`, or `utility`
+   - `tags` — extract relevant keywords
+2. **Clarify intent (3-5 questions)** — Ask targeted questions to reduce the gap between what the user imagines and what the agent will generate. Pick 3-5 from:
+
+   | Question | Why it matters |
+   |----------|---------------|
+   | What problem does this skill solve? What does the agent do differently with it vs without it? | Separates "nice to have" from core purpose |
+   | Who triggers this skill — the user directly, or another skill (like `apply` or `reviewer`)? | Determines `## When to Use` triggers and whether it's standalone or referenced |
+   | What parts of this skill are universal vs project-specific? | Decides what stays static vs what becomes `{{PLACEHOLDER}}` |
+   | Should this skill read specific files or conventions from the codebase? Which ones? | Shapes RESOLUTION.md detection rules |
+   | Does this skill produce output (files, commands, text) or enforce rules (conventions, patterns)? | Determines skill structure — process-oriented vs convention-oriented |
+
+   Ask all questions in a single message. **STOP. Wait for answers before proceeding.**
+
+3. **Confirm scope** — Summarize the derived name, category, purpose, and key sections. Ask: "Create template `{skill_name}`? Any changes?"
+4. **Analyze existing templates** — Read 1-2 existing templates from `templates/` that are closest in category to understand the structure and placeholder conventions
+5. **Design placeholders** — Based on the skill's purpose and user's answers, determine which sections need `{{PLACEHOLDER}}` markers (codebase-dependent content) vs static content (works for any project)
+6. **Create SKILL.template.md** — Write to `templates/{skill_name}/SKILL.template.md`:
+   - YAML frontmatter with `{{DESCRIPTION}}`, `{{DATE}}`, and any skill-specific placeholder tags
+   - `## Purpose` — clear, static description of what this skill does
+   - `## When to Use` — trigger conditions
+   - Skill-specific sections with `{{PLACEHOLDER}}` markers where content depends on codebase analysis
+   - `## Key Principles` — behavioral rules for the skill
+7. **Create RESOLUTION.md** — Write to `templates/{skill_name}/RESOLUTION.md`:
+   - `# {Skill Title} — Placeholder Resolution Rules`
+   - `## Simple Substitutions` — table of direct replacements (`{{DESCRIPTION}}`, `{{DATE}}`, etc.)
+   - `## Contextual Sections` — for each `{{PLACEHOLDER}}`: what to detect, how to fill, what files to read
+   - Each resolution must specify **how to detect** the information (which files to read, what patterns to look for)
+8. **Add to Skill Catalog** — Append the new skill entry to the appropriate catalog table in this SKILL.md (Phase 3: Skill Catalog)
+9. **Suggest next step:** "Template created at `templates/{skill_name}/`. Run `/skill-scaffold --update {skill_name}` to generate this skill for the current project."
+
+No `plan.md` needed — this is an ad-hoc operation.
+
+**Template conventions (MUST follow):**
+
+- Frontmatter `description:` MUST use `"{{DESCRIPTION}}"` (filled by RESOLUTION.md)
+- Frontmatter `created:` MUST use `{{DATE}}`
+- Every `{{PLACEHOLDER}}` in the template MUST have a corresponding resolution entry in RESOLUTION.md
+- RESOLUTION.md MUST specify detection method for each contextual placeholder ("How to detect: ...")
+- Template MUST include `## Purpose` and `## When to Use` sections
+- Keep templates under 300 lines
+- Use `{{DO_RULES}}` and `{{DONT_RULES}}` for convention sections that vary per project
+- Use `{{RELATED_FILES}}` for linking to other skills/AGENTS.md
+
+**Examples:**
+```
+/skill-scaffold --new "database migration skill for managing schema changes"
+/skill-scaffold --new "API documentation generator from code annotations"
+/skill-scaffold --new "component generator following project patterns"
+```
+
 ### `/skill-scaffold` (no option)
 
 Do NOT execute anything. Show available actions:
@@ -102,14 +174,16 @@ skill-scaffold — Project initialization toolkit
 
 Available commands:
   /skill-scaffold --init                First-time setup: .cursorignore + prebuilt skills
-  /skill-scaffold --start               Generate domain & workflow skills for this project
+  /skill-scaffold --agents              Generate AGENTS.md convention files
+  /skill-scaffold --skills              Generate domain & workflow skills for this project
+  /skill-scaffold --new <description>   Create a new skill template
   /skill-scaffold --update              Reload skill-scaffold after changes
   /skill-scaffold --update <skill>      Regenerate a specific skill (e.g., pr-description)
 
 Recommended workflow:
-  1. /skill-scaffold --init          ← run once for new project
-  2. /agents-md-generator              ← create AGENTS.md convention files
-  3. /skill-scaffold --start         ← generate project-specific skills
+  1. /skill-scaffold --init           ← run once for new project
+  2. /skill-scaffold --agents         ← create AGENTS.md convention files
+  3. /skill-scaffold --skills         ← generate project-specific skills
 ```
 
 ---
@@ -169,7 +243,7 @@ Recommended workflow:
 
 ## Progress Tracking (MUST)
 
-**Before executing any work**, the agent MUST create a plan file in `$HOME/.cursor/plans/`. Each command (`--init`, `--start`) gets its own plan file. If the agent's context is interrupted mid-execution, a new session reads this file to resume from the last unchecked task.
+**Before executing any work**, the agent MUST create a plan file in `$HOME/.cursor/plans/`. Each command (`--init`, `--skills`) gets its own plan file. If the agent's context is interrupted mid-execution, a new session reads this file to resume from the last unchecked task.
 
 ### Plan File Path
 
@@ -177,7 +251,7 @@ Recommended workflow:
 $HOME/.cursor/plans/skill_scaffold_{command}_{hash}.plan.md
 ```
 
-- `{command}` — the command being run: `init` or `start`
+- `{command}` — the command being run: `init` or `skills`
 - `{hash}` — first 8 hex chars of the MD5 hash of `PROJECT_ROOT` path (ensures uniqueness per project)
 
 Example: `$HOME/.cursor/plans/skill_scaffold_init_a1b2c3d4.plan.md`
@@ -194,7 +268,7 @@ PLAN_FILE="$PLAN_DIR/skill_scaffold_${COMMAND}_${PROJECT_HASH}.plan.md"
 ### Rules
 
 1. Write the plan file as the **very first action** — before running any script or analysis
-2. Create the file with `cat >` if it doesn't exist. For `--start`, **append** (`cat >>`) the Generate/Validate/Summarize phases after the Select phase completes
+2. Create the file with `cat >` if it doesn't exist. For `--skills`, **append** (`cat >>`) the Generate/Validate/Summarize phases after the Select phase completes
 3. After completing each task, immediately update the file: `[ ]` → `[x]`
 4. If the plan file already exists with unchecked tasks → **resume** from the first unchecked task (do not start over)
 
@@ -208,7 +282,7 @@ cat > "$PLAN_FILE" << 'EOF'
 (content)
 EOF
 
-# Append to existing plan (e.g., --start appending Generate phase after Select)
+# Append to existing plan (e.g., --skills appending Generate phase after Select)
 cat >> "$PLAN_FILE" << 'EOF'
 (content)
 EOF
@@ -240,17 +314,17 @@ Agent appends this block when user runs `--init`:
 - [ ] Verify all skills copied to .cursor/skills/
 
 ## Init Summary
-- [ ] Show init summary to user + suggest next step: `/agents-md-generator`
+- [ ] Show init summary to user + suggest next step: `/skill-scaffold --agents`
 ```
 
-### Plan Content for `--start`
+### Plan Content for `--skills`
 
 **Append 1 — Before detection:**
 
 ```markdown
 ---
 
-# skill-scaffold --start
+# skill-scaffold --skills
 > Started: {date}
 
 ## Phase: Detect
@@ -284,7 +358,7 @@ Agent appends this block when user runs `--init`:
 - [ ] Show generation summary
 ```
 
-### Resulting File (example after both --init and --start)
+### Resulting File (example after both --init and --skills)
 
 ```markdown
 ---
@@ -307,7 +381,7 @@ Agent appends this block when user runs `--init`:
 
 ---
 
-# skill-scaffold --start
+# skill-scaffold --skills
 > Started: 2026-02-08
 
 ## Phase: Detect
@@ -329,7 +403,7 @@ Agent appends this block when user runs `--init`:
 
 ### Context Recovery
 
-When a new session starts, check for an existing plan file at `$HOME/.cursor/plans/skill_scaffold_{command}_{hash}.plan.md`:
+When a new session starts, check for an existing plan file at `$HOME/.cursor/plans/skill_scaffold_{command}_{hash}.plan.md` (where `{command}` is `init` or `skills`):
 
 1. Derive the plan file path (see "Deriving the Path" above)
 2. If the file exists, read it
@@ -349,7 +423,10 @@ When a new session starts, check for an existing plan file at `$HOME/.cursor/pla
   2. DEPLOY       → Copy references/skills/* to .cursor/skills/* (via scripts/deploy-prebuilt.sh)
   3. SUMMARY      → Show what was initialized
 
---start flow:
+--agents flow:
+  Delegates to agents-md-generator skill (see .cursor/skills/agents-md-generator/SKILL.md)
+
+--skills flow:
   0. PLAN      → Create plan file in $HOME/.cursor/plans/ (or resume if exists)
   1. DETECT    → Understand the project (stack, modules, conventions)
   2. SELECT    → User chooses which template skills to generate → append to plan file

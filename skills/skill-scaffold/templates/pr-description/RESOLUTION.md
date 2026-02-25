@@ -6,7 +6,7 @@ How to fill each `{{PLACEHOLDER}}` in the pr-description template using detected
 
 | Placeholder | Resolution |
 |-------------|------------|
-| `{{DESCRIPTION}}` | "Generate PR description by analyzing git changes and filling the project's PR template. Supports submodule PRs — generates separate descriptions for each repo with changes." |
+| `{{DESCRIPTION}}` | "Generate PR title, description, and commit message by analyzing git changes. Fills the project's PR template and follows conventional commit format. Supports submodule PRs." |
 | `{{DATE}}` | Current date in YYYY-MM-DD format |
 | `{{PR_TEMPLATE_PATH}}` | Detected path (e.g., `.github/pull_request_template.md`). If not found, use `.github/pull_request_template.md` as default search path. |
 

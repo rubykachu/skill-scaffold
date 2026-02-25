@@ -17,7 +17,7 @@
 
 ### Added
 
-- Core orchestration skill (`SKILL.md`) with command routing: `--init`, `--start`, `--update`, `--update <skill>`
+- Core orchestration skill (`SKILL.md`) with command routing: `--init`, `--agents`, `--skills`, `--update`, `--update <skill>`
 - Prebuilt skills: `brainstorming`, `multi-agent-brainstorming`, `agents-md-generator`
 - Domain skill templates: `frontend`, `backend`, `test`, `devops` (each with `SKILL.template.md` + `RESOLUTION.md`)
 - Workflow skill templates: `apply`, `reviewer`, `pr-description`

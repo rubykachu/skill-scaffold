@@ -13,11 +13,12 @@ risk: safe
 
 ## Purpose
 
-Analyze git changes on the current branch and generate a PR description that fills the project's PR template. Adapts to whatever template structure exists.
+Analyze git changes on the current branch and generate a complete PR package: title, description, and commit message. Fills the project's PR template and adapts to whatever template structure exists.
 
 ## When to Use
 
 - User says "create PR", "PR description", "write PR", "prepare PR"
+- User asks for commit message, PR title
 - After changes are ready to push
 
 ---
@@ -97,16 +98,84 @@ For each submodule with changes, generate a separate PR description:
 1. Submodule PR description(s) — create these first since the main PR references them
 2. Main repo PR description — includes "Related PRs" links
 
-### 6. Output
+### 6. Generate PR Title
 
-Present each PR description as a separate markdown code block, clearly labeled:
+Format: `<type>(<scope>): <short summary>`
+
+**Type** — from the change analysis in step 4:
+
+| Type | When |
+|------|------|
+| `feat` | New feature or capability |
+| `fix` | Bug fix |
+| `refactor` | Code restructure, no behavior change |
+| `chore` | Build, CI, dependencies, tooling |
+| `docs` | Documentation only |
+| `test` | Adding or updating tests |
+| `style` | Formatting, whitespace, no logic change |
+| `perf` | Performance improvement |
+
+**Scope** — the primary module or area affected (e.g., `frontend`, `auth`, `api`, `ci`). Omit if change is cross-cutting.
+
+**Summary** — imperative mood, lowercase, no period, max 72 chars.
+
+Examples:
+```
+feat(auth): add SSO login with Google OAuth
+fix(api): handle null response from payment gateway
+refactor(components): extract shared form validation logic
+chore(ci): add parallel test execution to GitHub Actions
+```
+
+### 7. Generate Commit Message
+
+If the branch has multiple small commits that should be squashed, or the user asks for a commit message, generate one following this format:
 
 ```
-## PR: {repo-or-submodule-name}
+<type>(<scope>): <summary>
+
+<body>
+
+<footer>
+```
+
+**Rules:**
+- **Summary line** — same format as PR title (type, scope, imperative, max 72 chars)
+- **Body** — wrap at 72 chars. Explain *what* and *why*, not *how*. Use bullet points for multiple changes. Separate from summary with a blank line.
+- **Footer** — optional. Use for breaking changes (`BREAKING CHANGE: ...`) or issue references (`Closes #123`).
+
+Example:
+```
+feat(auth): add SSO login with Google OAuth
+
+- Integrate Google OAuth2 using passport-google-oauth20
+- Add callback route and session handling
+- Store OAuth tokens encrypted in user profile
+- Add login button to auth page
+
+Closes #456
+```
+
+**Single-commit branches:** If the branch has exactly one commit and no staged changes, skip this step — the existing commit message is sufficient.
+
+### 8. Output
+
+Present the complete PR package:
+
+```
+## PR Title
+<generated title>
+
+## Commit Message
+<generated commit message>
+
+## PR Description: {repo-or-submodule-name}
 (markdown code block with filled template)
 ```
 
-If only the main repo has changes (no submodule changes), output a single PR description as before.
+If submodules have changes, output submodule PR descriptions first, then the main repo.
+
+If only the main repo has changes (no submodule changes), output a single PR description.
 
 ---
 
@@ -117,3 +186,4 @@ If only the main repo has changes (no submodule changes), output a single PR des
 - **Honest** — small change = small description. Don't inflate
 - **Smart context** — Only read AGENTS.md or domain skills when you need more info about the change
 - **English by default** — unless user requests another language
+- **Conventional Commits** — PR title and commit message follow conventional commit format

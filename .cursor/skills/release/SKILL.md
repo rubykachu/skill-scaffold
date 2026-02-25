@@ -130,18 +130,19 @@ gh release create v{version} \
 **Important formatting rules:**
 - Escape double quotes in release notes with backslash: `\"`
 - Use `\n` for newlines in `--notes` string
-- If notes are long (>500 chars), save to file instead:
+- If notes are long (>500 chars), save to file in `/tmp` with filename: base name + version + `-release-` + YYYYMMDD (e.g. `release-notes-1.0.0-release-20260225.md`):
 
 ```bash
-# Save release notes to file
-cat > release-notes.md << 'EOF'
+# Save release notes to /tmp: release-notes-{version}-release-YYYYMMDD.md
+NOTES_FILE="/tmp/release-notes-{version}-release-$(date +%Y%m%d).md"
+cat > "$NOTES_FILE" << 'EOF'
 {release_notes}
 EOF
 
 # Create release with notes from file
 gh release create v{version} \
   --title "{release_title}" \
-  --notes-file release-notes.md
+  --notes-file "$NOTES_FILE"
 ```
 
 ### Step 8: Provide Complete Instructions

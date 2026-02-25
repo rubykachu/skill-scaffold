@@ -54,7 +54,7 @@ skills/skill-scaffold/
 
 ### Key Files
 
-- **`SKILL.md`** — The central orchestration file. Contains command routing (`--init`, `--start`, `--update`), the full workflow for each command, the skill catalog, codebase detection logic, generation rules, and validation checklists. This is the file the AI agent reads to understand what to do.
+- **`SKILL.md`** — The central orchestration file. Contains command routing (`--init`, `--agents`, `--skills`, `--update`), the full workflow for each command, the skill catalog, codebase detection logic, generation rules, and validation checklists. This is the file the AI agent reads to understand what to do.
 - **`scripts/`** — Shell scripts for operations that require filesystem access (creating `.cursorignore`, copying prebuilt skills). The agent calls these via `bash`.
 - **`references/skills/`** — Prebuilt skills stored as `SKILL.template.md` to avoid AI agents mistaking them as active skills in this repo. `deploy-prebuilt.sh` renames them to `SKILL.md` when copying to target projects. These need no codebase analysis and work universally.
 - **`templates/`** — Template skills that are filled with project-specific context. Each template folder contains a pair of files (see Template System below).
@@ -148,7 +148,9 @@ Domain skills must be generated before workflow skills (workflow skills referenc
 | Command | Action |
 |---------|--------|
 | `/skill-scaffold --init` | Create `.cursorignore` + deploy prebuilt skills |
-| `/skill-scaffold --start` | Detect → Select → Generate → Validate → Summarize |
+| `/skill-scaffold --agents` | Delegate to @agents-md-generator skill to create AGENTS.md files |
+| `/skill-scaffold --skills` | Detect → Select → Generate → Validate → Summarize |
+| `/skill-scaffold --new <desc>` | Create new skill template (SKILL.template.md + RESOLUTION.md) in `templates/` |
 | `/skill-scaffold --update` | Reload SKILL.md (instant, no plan.md) |
 | `/skill-scaffold --update <skill>` | Regenerate one skill (ad-hoc, no plan.md) |
 | `/skill-scaffold` (no args) | Show help, do nothing |
@@ -157,7 +159,7 @@ Domain skills must be generated before workflow skills (workflow skills referenc
 
 ### Progress Tracking
 
-Both `--init` and `--start` create plan files in `$HOME/.cursor/plans/` (e.g., `skill_scaffold_init_{hash}.plan.md`). This enables context recovery if the agent session is interrupted.
+Both `--init` and `--skills` create plan files in `$HOME/.cursor/plans/` (e.g., `skill_scaffold_init_{hash}.plan.md`). This enables context recovery if the agent session is interrupted.
 
 ### Zero Fabrication
 

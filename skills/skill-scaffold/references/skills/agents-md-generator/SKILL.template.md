@@ -18,6 +18,7 @@ Analyze any codebase (frontend, backend, or fullstack) and generate a hierarchic
 
 ## When to Use This Skill
 
+- User runs `/skill-scaffold --agents`
 - User asks to generate AGENTS.md for a project
 - User asks to create coding conventions for AI agents
 - User wants to update existing AGENTS.md after adding new modules
